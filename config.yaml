@@ -1,0 +1,128 @@
+# Все пороги, пути и классы живут здесь. Хардкод в коде запрещён (ТЗ, п.6).
+
+system:
+  seed: 42
+
+models:
+  ppe_detector: train.pt
+  # Используется, только если в PPE-модели нет класса "person"
+  person_fallback: yolo11n.pt
+  conf: 0.25
+  nms_iou: 0.45
+  imgsz: 640
+  half: true
+  max_det: 100
+  device: 0              # 0 = первая NVIDIA GPU; запускатель проверяет доступность CUDA
+  tracker: bytetrack.yaml
+
+# Соответствие имён классов модели ролям. Имена сравниваются без учёта регистра,
+# пробел и "_" считаются дефисом. Если у вашей модели другие имена, дополните списки.
+classes:
+  person: [person]
+  helmet: [helmet, hardhat, hard-hat]
+  no_helmet: [no-helmet, no-hardhat, no-hard-hat]
+  vest: [vest, safety-vest]
+  no_vest: [none, no-vest, no-safety-vest]
+  boots: [boots, boot]
+  no_boots: [no-boots, no-boot]
+  gloves: [gloves, glove]
+  no_gloves: [no-gloves, no-glove]
+  goggles: [goggles, goggle]
+  no_goggles: [no-goggle, no-goggles]
+
+cv:
+  analysis_fps: 0                # 0 = анализировать без программного ограничения FPS
+  zone_point: bottom_center      # bottom_center | center | bbox_share
+  bbox_share_threshold: 0.3      # для zone_point=bbox_share
+  entry_dwell_sec: 3             # столько секунд человек должен пробыть в зоне
+  exit_grace_sec: 2              # столько секунд вне зоны считаем настоящим выходом
+  max_observation_gap_sec: 2.5    # больший разрыв наблюдений сбрасывает dwell
+  ppe_overlap_threshold: 0.5     # какая доля рамки СИЗ должна лежать внутри рамки человека
+  ppe_transition_confirm_sec: 0.5 # состояние СИЗ меняется только после устойчивого наблюдения
+  ppe_unknown_hold_sec: 0.8      # не менять известный статус из-за кратковременной потери детекции
+  ppe_detection_hold_sec: 0.6    # короткое удержание рамки СИЗ при пропуске детекции
+  ppe_bbox_smoothing_alpha: 0.65 # сглаживание координат рамки относительно человека
+  ppe_track_expire_sec: 3        # забывать состояние после потери трека
+  helmet_zone: [0.0, 0.40]       # по высоте рамки человека, где ищем каску
+  goggles_zone: [0.0, 0.40]      # по высоте рамки человека, где ищем очки
+  vest_zone: [0.15, 0.75]        # по высоте рамки человека, где ищем жилет
+  gloves_zone: [0.15, 0.90]      # по высоте рамки человека, где ищем перчатки
+  boots_zone: [0.55, 1.0]        # по высоте рамки человека, где ищем обувь
+  local_cooldown_sec: 30         # воркер не шлёт одно и то же событие чаще
+
+deduplication:
+  window_seconds: 300            # окно анти-спама на стороне backend
+
+faces:
+  model_name: buffalo_l
+  model_root: data/face_models
+  recognition_model_file: w600k_r50.onnx
+  detection_model_file: det_10g.onnx
+  execution_provider: CPUExecutionProvider
+  detection_size: 640
+  analysis_fps: 2
+  track_hold_sec: 1
+  match_threshold: 0.55
+  match_margin: 0.05
+  max_photo_mb: 10
+
+qr:
+  analysis_fps: 2
+  track_hold_sec: 2
+  crop_padding: 0.125
+
+backend:
+  cors:
+    origins:
+      - http://localhost:5173
+      - http://127.0.0.1:5173
+  queue:
+    events_stream: events
+    consumer_group: backend
+    batch_size: 10
+    block_ms: 1000
+    pending_idle_ms: 30000
+    retry_delay_seconds: 1
+  worker:
+    lease_seconds: 15
+    lease_renew_seconds: 5
+    reconnect_seconds: 1
+    rtsp_open_timeout_ms: 2000
+    rtsp_read_timeout_ms: 2000
+    rtsp_ffmpeg_options: rtsp_transport;tcp|fflags;nobuffer|flags;low_delay|buffer_size;102400
+    config_refresh_seconds: 2
+    manager_poll_seconds: 1
+    status_ttl_seconds: 15
+    metrics_ttl_seconds: 15
+    metrics_publish_interval_seconds: 1
+    preview_publish_interval_seconds: 0.2
+    snapshot_upload_interval_seconds: 5
+  demo:
+    video_dir: data/demo_videos
+    max_upload_mb: 1024
+    rtsp_host: 127.0.0.1
+    rtsp_port: 8554
+  auth:
+    algorithm: HS256
+    access_token_expire_minutes: 60
+    refresh_token_expire_days: 7
+    login_attempts_per_minute: 5
+    api_requests_per_minute: 100
+    camera_preview_requests_per_minute: 3600
+  storage:
+    events_bucket: events
+    employees_bucket: employees
+    camera_snapshots_prefix: camera_snapshots/
+    event_snapshots_prefix: snapshots/
+    false_alarms_prefix: false_alarms/
+    minio_secure: false
+    presigned_url_expire_seconds: 300
+    jpeg_quality: 85
+  notifications:
+    sla_seconds: 60
+    smtp_retries: 3
+    smtp_retry_delay_seconds: 2
+    smtp_timeout_seconds: 5
+
+logging:
+  level: INFO

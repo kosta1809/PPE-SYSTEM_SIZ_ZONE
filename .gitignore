@@ -1,0 +1,15 @@
+.env*
+*.dpapi
+*.log
+out/
+.venv/
+__pycache__/
+.pytest_cache/
+zone.json
+*.jpg
+*.png
+*.zip
+*.mp4
+!demo.mp4
+*.pt
+!train.pt
